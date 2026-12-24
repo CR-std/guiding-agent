@@ -80,7 +80,10 @@ class Preferences(BaseModel):
     )
     hotel: str | None = Field(
         default=None,
-        description="住宿酒店/民宿；除最后一天有返程外，每天最后回到这里",
+        description=(
+            "住宿酒店、民宿，或用户只给的住宿区域；可以是区域名，"
+            "不要求具体酒店。除最后一天有返程外，每天最后回到这里"
+        ),
     )
     arrival_time: time | None = Field(
         default=None,
@@ -182,7 +185,11 @@ class PreferencesPatch(BaseModel):
         description="第1天到达的机场/火车站或其他出发点；第2天起从酒店出发",
     )
     hotel: str | None = Field(
-        default=None, description="住宿酒店；除最后一天有返程外每天最后回到这里"
+        default=None,
+        description=(
+            "住宿酒店/民宿或住宿区域（可为区域名，不要求具体酒店）；"
+            "除最后一天有返程外每天最后回到这里"
+        ),
     )
     arrival_time: time | None = Field(
         default=None, description="第1天去程到达目的地机场/火车站的时间"
@@ -221,7 +228,7 @@ class PlanItem(BaseModel):
         default="visit",
         description=(
             "visit=游览；meal=餐休；appointment=固定预约；"
-            "checkin=第1天到达后到酒店放行李/入住；other=其他"
+            "checkin=第1天到达后到酒店/住宿区域放行李/入住；other=其他"
         ),
     )
     name: str = Field(description="地点或活动名称")
@@ -269,7 +276,9 @@ class TravelLeg(BaseModel):
 class DayPlan(BaseModel):
     date: date
     start_anchor: str = Field(description="当天出发锚点（从哪出发）")
-    end_anchor: str = Field(description="当天返回锚点（应包含酒店名称）")
+    end_anchor: str = Field(
+        description="当天返回锚点（应包含酒店或住宿区域名称）"
+    )
     items: list[PlanItem] = Field(default_factory=list)
     legs: list[TravelLeg] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

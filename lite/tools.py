@@ -107,10 +107,11 @@ class SubmitPlanInput(BaseModel):
     plan: TripPlan = Field(
         description=(
             "结构化行程。每个活动/交通段都必须引用工具返回的 source_ids；"
-            "日期/时间使用 Asia/Shanghai；酒店存在时：第1天从到达点开始，"
-            "若到达点与酒店不同，第一项必须是 kind=checkin 的“到酒店放行李/入住”，"
-            "第2天起 start_anchor 用酒店；若最后一天有返程（return_place/return_time），"
-            "最后一天 end_anchor 用返程点且不再回酒店，否则每日 end_anchor 用酒店。"
+            "日期/时间使用 Asia/Shanghai；酒店/住宿区域存在时：第1天从到达点开始，"
+            "若到达点与住宿区域不同，第一项必须是 kind=checkin 的“到酒店/住宿区域放行李/入住”，"
+            "第2天起 start_anchor 用酒店/住宿区域（可以只是区域名，不要求具体酒店）；"
+            "若最后一天有返程（return_place/return_time），最后一天 end_anchor 用返程点"
+            "且不再回住宿区域，否则每日 end_anchor 用住宿区域。"
             "四天及以上行程按日期分批提交，每批最多 2 天；只需放本批 days，工具会按日期"
             "合并，并根据返回的 missing_dates 继续提交。"
         )
