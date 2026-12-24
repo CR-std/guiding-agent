@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, time
 
 from lite.checks import check_plan
-from lite.models import CostRange
+from lite.models import CostRange, TripPlan
 
 from .helpers import make_plan, make_preferences, make_sources, make_stored
 
@@ -44,6 +44,34 @@ def test_missing_source_is_an_error() -> None:
     sources = make_sources("src-leg1", "src-leg2")
     result = check_plan(preferences, plan, sources, today=None)
     assert any(issue.code == "SOURCE_NOT_FOUND" for issue in result.errors)
+
+
+def test_repeated_restaurant_across_days_is_an_error() -> None:
+    preferences = make_preferences(
+        dates=[date(2027, 1, 1), date(2027, 1, 2)]
+    )
+    first = make_plan(name="同一家餐厅")
+    day1 = first.days[0]
+    day1.items[1].kind = "meal"
+    day2 = day1.model_copy(deep=True)
+    day2.date = date(2027, 1, 2)
+    day2.start_anchor = "广州四季酒店"
+    mapping = {item.item_id: f"d2-{item.item_id}" for item in day2.items}
+    for item in day2.items:
+        item.item_id = mapping[item.item_id]
+    for leg in day2.legs:
+        leg.from_id = mapping.get(leg.from_id, leg.from_id)
+        leg.to_id = mapping.get(leg.to_id, leg.to_id)
+    plan = TripPlan(
+        preference_revision=first.preference_revision,
+        days=[day1, day2],
+        assumptions=first.assumptions,
+    )
+    sources = make_sources("src-item", "src-leg1", "src-leg2")
+
+    result = check_plan(preferences, plan, sources, today=None)
+
+    assert any(issue.code == "REPEATED_MEAL" for issue in result.errors)
 
 
 def test_start_leg_shortfall_is_a_warning() -> None:

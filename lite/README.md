@@ -29,6 +29,7 @@
   已保存/仍缺失的日期。
 - 酒店存在时每天最后回到酒店，全天行程结束锚点包含酒店名称。
 - 提交后的行程回答按天使用“时间：行程”的整齐列表，不使用表格。
+- 同一行程内餐厅不能重复（含跨天），相邻日期的午餐/晚餐尽量换菜系。
 
 ## 启动（Windows）
 
@@ -76,7 +77,7 @@ Secrets 读取同名 TOP-LEVEL 键；密钥不打印、不写入日志。站点 
 | `prompts.py` | 系统提示词和当前需求/行程上下文 |
 | `config.py` | `.env`、Streamlit Secrets 与旧变量名兼容读取 |
 | `smoke.py` | 一条命令检查配置、高德 MCP、Tavily Search/Extract、模型工具调用 |
-| `tests/` | 43 个检查器、工具、配置和会话测试 |
+| `tests/` | 44 个检查器、工具、配置和会话测试 |
 | `ACCEPTANCE.md` | 真实联调和场景验收记录 |
 
 ## 配置与运行上限
@@ -97,7 +98,7 @@ cd lite
 uv run pytest
 ```
 
-当前结果：**43 passed**。真实模型/高德 MCP/Tavily 的验收见
+当前结果：**44 passed**。真实模型/高德 MCP/Tavily 的验收见
 [ACCEPTANCE.md](./ACCEPTANCE.md)。
 
 云端部署目标配置见根目录 [README.md](../README.md) 的 Streamlit Community Cloud 章节。
