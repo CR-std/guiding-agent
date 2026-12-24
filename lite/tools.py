@@ -114,7 +114,7 @@ class SubmitPlanInput(BaseModel):
             "且不再回住宿区域，否则每日 end_anchor 用住宿区域。"
             "四天及以上行程按日期分批提交，每批最多 2 天；只需放本批 days，工具会按日期"
             "合并，并根据返回的 missing_dates 继续提交。同一行程内 meal 项不能重复同一家"
-            "餐厅或同一餐厅 POI（包括跨天）。"
+            "餐厅或同一餐厅 POI；visit 项也不能重复同一景点或同一景点 POI（包括跨天）。"
         )
     )
 

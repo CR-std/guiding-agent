@@ -468,6 +468,7 @@ def check_plan(
                 old_items[item.item_id] = (day.date, item)
     new_items: dict[str, tuple[date, PlanItem]] = {}
     seen_meals: dict[str, tuple[date, PlanItem]] = {}
+    seen_visits: dict[str, tuple[date, PlanItem]] = {}
 
     for day_index, day in enumerate(plan.days):
         hotel = preferences.hotel
@@ -544,6 +545,30 @@ def check_plan(
                     )
                 for meal_key in meal_keys:
                     seen_meals.setdefault(meal_key, (day.date, item))
+            if item.kind == "visit":
+                visit_keys = {"name:" + _norm(item.name)}
+                if item.poi_id:
+                    visit_keys.add("poi:" + item.poi_id.casefold())
+                duplicate = next(
+                    (
+                        seen_visits[key]
+                        for key in visit_keys
+                        if key in seen_visits
+                    ),
+                    None,
+                )
+                if duplicate is not None:
+                    first_day, first_item = duplicate
+                    add(
+                        "REPEATED_VISIT",
+                        "error",
+                        f"「{item.name}」与 {first_day.isoformat()} 的"
+                        f"「{first_item.name}」重复；同一行程的游览地点不要重复",
+                        day=day.date,
+                        item_id=item.item_id,
+                    )
+                for visit_key in visit_keys:
+                    seen_visits.setdefault(visit_key, (day.date, item))
             if item.kind in {"visit", "meal"} and (
                 item.longitude is None or item.latitude is None
             ):

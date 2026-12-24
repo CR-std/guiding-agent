@@ -46,13 +46,13 @@ def test_missing_source_is_an_error() -> None:
     assert any(issue.code == "SOURCE_NOT_FOUND" for issue in result.errors)
 
 
-def test_repeated_restaurant_across_days_is_an_error() -> None:
+def _two_day_repeated_item(name: str, kind: str):
     preferences = make_preferences(
         dates=[date(2027, 1, 1), date(2027, 1, 2)]
     )
-    first = make_plan(name="同一家餐厅")
+    first = make_plan(name=name)
     day1 = first.days[0]
-    day1.items[1].kind = "meal"
+    day1.items[1].kind = kind
     day2 = day1.model_copy(deep=True)
     day2.date = date(2027, 1, 2)
     day2.start_anchor = "广州四季酒店"
@@ -67,11 +67,25 @@ def test_repeated_restaurant_across_days_is_an_error() -> None:
         days=[day1, day2],
         assumptions=first.assumptions,
     )
+    return preferences, plan
+
+
+def test_repeated_restaurant_across_days_is_an_error() -> None:
+    preferences, plan = _two_day_repeated_item("同一家餐厅", "meal")
     sources = make_sources("src-item", "src-leg1", "src-leg2")
 
     result = check_plan(preferences, plan, sources, today=None)
 
     assert any(issue.code == "REPEATED_MEAL" for issue in result.errors)
+
+
+def test_repeated_visit_across_days_is_an_error() -> None:
+    preferences, plan = _two_day_repeated_item("北京路步行街", "visit")
+    sources = make_sources("src-item", "src-leg1", "src-leg2")
+
+    result = check_plan(preferences, plan, sources, today=None)
+
+    assert any(issue.code == "REPEATED_VISIT" for issue in result.errors)
 
 
 def test_start_leg_shortfall_is_a_warning() -> None:
@@ -221,6 +235,8 @@ def _two_day_plan():
     plan = make_plan()
     second_day = plan.days[0].model_copy(deep=True)
     second_day.date = date(2027, 1, 2)
+    second_day.items[1].name = "第二天测试地点"
+    second_day.items[1].poi_id = "B0v1d2"
     id_map = {"d1-hotel": "d2-hotel", "v1": "v1d2"}
     for item in second_day.items:
         item.item_id = id_map.get(item.item_id, f"{item.item_id}d2")

@@ -288,6 +288,10 @@ def _four_day_chunk(indices: list[int]) -> TripPlan:
         for leg in day.legs:
             leg.from_id = mapping.get(leg.from_id, leg.from_id)
             leg.to_id = mapping.get(leg.to_id, leg.to_id)
+        for item in day.items:
+            if item.kind == "visit":
+                item.name = f"测试景点{index}"
+                item.poi_id = f"B0v1day{index}"
         day.start_anchor = "广州南站" if index == 1 else "广州四季酒店"
         day.end_anchor = "广州四季酒店"
         days.append(day)
