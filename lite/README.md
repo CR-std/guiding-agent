@@ -49,8 +49,9 @@ $env:USERPROFILE = "$PWD\.home"; $env:HOME = $env:USERPROFILE
 
 密钥可以放在 `lite/.env`（从 `.env.example` 复制），也可以直接复用仓库根目录 `.env`：
 后者会用 `MODEL_ID`、`MODEL_BASE_URL`、`MODEL_API_KEY`、`AMAP_WEB_SERVICE_KEY`、
-`TAVILY_API_KEY` 作为兼容变量。密钥只从环境变量读取，不打印、不写入日志。缺少密钥时
-页面直接显示缺项，不会用假数据冒充接通。
+`TAVILY_API_KEY` 作为兼容变量。部署到 Streamlit Community Cloud 时可以从平台的
+Secrets 读取同名 TOP-LEVEL 键；密钥不打印、不写入日志。缺少密钥时页面直接显示缺项，
+不会用假数据冒充接通。
 
 必需配置：`MODEL_NAME`、`MODEL_BASE_URL`、`MODEL_API_KEY`、`AMAP_MAPS_API_KEY`
 （或旧名 `AMAP_WEB_SERVICE_KEY`）、`TAVILY_API_KEY`。高德使用官方 MCP 只读工具白名单；
@@ -68,9 +69,9 @@ $env:USERPROFILE = "$PWD\.home"; $env:HOME = $env:USERPROFILE
 | `checks.py` | 纯 Python 的 `submit_plan` 检查 |
 | `session.py` | Streamlit 会话状态、来源登记、工具/时间/外部调用围栏 |
 | `prompts.py` | 系统提示词和当前需求/行程上下文 |
-| `config.py` | `.env` 与旧变量名兼容读取 |
+| `config.py` | `.env`、Streamlit Secrets 与旧变量名兼容读取 |
 | `smoke.py` | 一条命令检查配置、高德 MCP、Tavily Search/Extract、模型工具调用 |
-| `tests/` | 41 个检查器、工具和会话测试 |
+| `tests/` | 42 个检查器、工具、配置和会话测试 |
 | `ACCEPTANCE.md` | 真实联调和场景验收记录 |
 
 ## 配置与运行上限
@@ -91,8 +92,10 @@ cd lite
 uv run pytest
 ```
 
-当前结果：**41 passed**。真实模型/高德 MCP/Tavily 的验收见
+当前结果：**42 passed**。真实模型/高德 MCP/Tavily 的验收见
 [ACCEPTANCE.md](./ACCEPTANCE.md)。
+
+云端部署目标配置见根目录 [README.md](../README.md) 的 Streamlit Community Cloud 章节。
 
 连通性冒烟检查（需要真实 Key）：
 

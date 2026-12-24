@@ -17,11 +17,37 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 然后打开 **<http://localhost:8501>**。`lite/.env.example` 是新的配置模板；也可以直接复用
 仓库根目录 `.env` 中的兼容变量（`MODEL_ID`、`MODEL_BASE_URL`、`MODEL_API_KEY`、
-`AMAP_WEB_SERVICE_KEY`、`TAVILY_API_KEY`）。密钥只从环境读取，不打印、不落入日志。
+`AMAP_WEB_SERVICE_KEY`、`TAVILY_API_KEY`）。密钥只从环境、`.env` 或 Streamlit Secrets
+读取，不打印、不落入日志。
 
 应用启动后会显示当前需求摘要、对话、工具记录、已提交行程、来源和 Markdown 下载。
 真实模型/高德 MCP/Tavily 的联调情况与未完成场景见
 [lite/ACCEPTANCE.md](lite/ACCEPTANCE.md)。
+
+## 云端部署（Streamlit Community Cloud）
+
+在线运行使用 [Streamlit Community Cloud](https://share.streamlit.io)。仓库部署参数：
+
+- Repository：`CR-std/guiding-agent`
+- Branch：`master`
+- Main file path：`lite/app.py`
+- Python version：`3.12`
+
+首次部署时在 **Advanced settings → Secrets** 粘贴（填入本机 `.env` 中的真实值）：
+
+```toml
+MODEL_NAME = "deepseek-chat"
+MODEL_BASE_URL = "https://api.deepseek.com"
+MODEL_API_KEY = "你的模型Key"
+AMAP_MAPS_API_KEY = "你的高德MCP Key"
+TAVILY_API_KEY = "你的Tavily Key"
+
+# 建议设置：否则拿到链接的人都能消耗你的 API 额度
+APP_PASSWORD = "给访问者使用的密码"
+```
+
+Streamlit Cloud 会自动读取应用目录下的 `lite/uv.lock` 安装依赖，不需要 `.env` 文件。
+`APP_PASSWORD` 可选；不设置时应用是公开的。不要提交 `.env` 或 `.streamlit/secrets.toml`。
 
 ## 首版做什么
 
@@ -51,7 +77,7 @@ cd lite
 uv run pytest
 ```
 
-当前结果 **41 passed**。当前规则下的真实两日结果：82.2 秒、14 次模型调用、
+当前结果 **42 passed**。当前规则下的真实两日结果：82.2 秒、14 次模型调用、
 45 次工具调用，第 1 天广州南站到达后先到酒店放行李，第 2 天起酒店起止；
 提交中因闭馆/入场/餐厅开场检查被拒后修正成功。预算和开放信息仍有未知项，方案状态为
 `needs_verification`。经验证和未验证的逐项状态见 [lite/ACCEPTANCE.md](lite/ACCEPTANCE.md)。
@@ -99,7 +125,7 @@ lite/                    新的主实现
   session.py             会话状态与资源围栏
   amap_mcp.py            高德 MCP 薄客户端
   smoke.py               真实接口/模型工具调用连通性检查
-  tests/                 41 个离线测试
+  tests/                 42 个离线测试
   README.md              启动、配置、限制
   ACCEPTANCE.md          真实联调与场景验收
 docs/                    当前设计、实施计划与开源依据

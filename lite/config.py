@@ -1,8 +1,9 @@
 """Lite app configuration.
 
-Secrets stay in the process environment / local .env files and are never
-printed. `lite/.env` wins over the legacy repository `.env`, while real
-environment variables win over both.
+Secrets stay in the process environment, local .env files, or Streamlit
+Secrets and are never printed. `lite/.env` wins over the legacy repository
+`.env`; Streamlit Secrets override local .env files; real environment
+variables override both.
 """
 
 from __future__ import annotations
@@ -23,10 +24,36 @@ def _env_map(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     for path in (ROOT_DIR / ".env", LITE_DIR / ".env"):
         if path.exists():
             values.update({k: v for k, v in dotenv_values(path).items() if v is not None})
+    values.update(_streamlit_secret_values())
     values.update(os.environ)
     if extra:
         values.update({k: v for k, v in extra.items() if v is not None})
     return values
+
+
+def _streamlit_secret_values() -> dict[str, str]:
+    """Read flat top-level keys from Streamlit Community Cloud Secrets.
+
+    Local scripts (tests, smoke) run outside a Streamlit runtime, where
+    ``st.secrets`` can raise because no secrets.toml exists. That is normal
+    and must not make configuration fail.
+    """
+
+    try:
+        import streamlit as st
+
+        secrets = st.secrets
+        try:
+            items = secrets.items()
+        except Exception:
+            return {}
+        return {
+            str(key): str(value)
+            for key, value in items
+            if isinstance(value, (str, int, float, bool))
+        }
+    except Exception:
+        return {}
 
 
 def _number(values: Mapping[str, str], key: str, default: float, *, cast=float):
@@ -76,6 +103,7 @@ class LiteConfig:
     amap_mcp_url: str = "https://mcp.amap.com/mcp"
     tavily_api_key: str = field(default="", repr=False)
     tavily_base_url: str = "https://api.tavily.com"
+    app_password: str = field(default="", repr=False)
     # User preference (2026-12-23): the agent should not be cut short by a
     # turn time/call cap. Per-request provider timeouts still protect against
     # a dead connection; all caps can be explicitly re-enabled by env.
@@ -131,6 +159,7 @@ def load_config(env: Mapping[str, str] | None = None) -> LiteConfig:
         tavily_base_url=str(
             values.get("TAVILY_BASE_URL") or "https://api.tavily.com"
         ).rstrip("/"),
+        app_password=str(values.get("APP_PASSWORD") or ""),
         max_model_calls=_optional_number(
             values, "LITE_MAX_MODEL_CALLS", cast=int
         ),

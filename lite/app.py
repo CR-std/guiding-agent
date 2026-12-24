@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import sys
 from pathlib import Path
 from urllib.parse import quote
@@ -15,7 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from lite.agent import run_turn  # noqa: E402
-from lite.config import load_config  # noqa: E402
+from lite.config import LiteConfig, load_config  # noqa: E402
 from lite.models import StoredPlan  # noqa: E402
 from lite.session import SessionStore  # noqa: E402
 
@@ -320,16 +321,40 @@ def _download_markdown(store: SessionStore) -> str:
     return "\n".join(lines)
 
 
+def _require_password(config: LiteConfig) -> None:
+    """Optional simple gate for a publicly deployed app.
+
+    Set APP_PASSWORD in Streamlit Secrets to protect API quota. Leaving it
+    unset keeps the local app behavior unchanged.
+    """
+
+    if not config.app_password or st.session_state.get("app_authenticated"):
+        return
+    st.title("🔒 导游 Agent")
+    st.caption("这个应用设置了访问密码。")
+    with st.form("app_password_form"):
+        password = st.text_input("访问密码", type="password")
+        submitted = st.form_submit_button("进入")
+    if submitted:
+        if hmac.compare_digest(password, config.app_password):
+            st.session_state["app_authenticated"] = True
+            st.rerun()
+        st.error("密码不正确。")
+    st.stop()
+
+
 def main() -> None:
     st.set_page_config(page_title="导游 Agent · lite", page_icon="🧭", layout="wide")
     config = _config()
+    _require_password(config)
     st.title("🧭 导游 Agent")
     st.caption("一个导游 Agent + 高德地图 / 网页搜索工具；先查资料，再安排可修改的行程。")
 
     if not config.configured:
         st.error(
             "还未配置真实工具密钥，无法开始。"
-            "请复制 lite/.env.example 为 lite/.env，或复用仓库根目录 .env 中的同名变量。"
+            "请复制 lite/.env.example 为 lite/.env，或复用仓库根目录 .env 中的同名变量；"
+            "云端部署时请把同名变量放进 Streamlit Secrets。"
         )
         st.markdown(
             "- 缺：" + "；".join(config.missing_required)
