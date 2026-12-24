@@ -16,7 +16,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from lite.agent import run_turn  # noqa: E402
-from lite.config import LiteConfig, load_config  # noqa: E402
+from lite.config import (  # noqa: E402
+    LiteConfig,
+    load_config,
+    with_visitor_credentials,
+)
 from lite.models import StoredPlan  # noqa: E402
 from lite.session import SessionStore  # noqa: E402
 
@@ -29,6 +33,46 @@ KIND_LABELS = {
     "other": "其他",
 }
 MODE_LABELS = {"walk": "步行", "transit": "公交/地铁", "taxi": "打车"}
+
+# Fixed endpoints for the public BYOK form. Do not accept a visitor-supplied
+# base URL here: the server would make requests to an arbitrary URL (SSRF).
+MODEL_PROVIDERS: dict[str, dict[str, str]] = {
+    "DeepSeek": {
+        "base_url": "https://api.deepseek.com",
+        "default_model": "deepseek-chat",
+        "hint": "本项目实测过的默认服务。",
+    },
+    "Google Gemini（OpenAI 兼容）": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "default_model": "",
+        "hint": "填写 Gemini 当前支持工具调用的模型名；免费层额度以 Google 为准。",
+    },
+    "Groq": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "default_model": "",
+        "hint": "填写 Groq 当前支持工具调用的模型名；免费层额度以 Groq 为准。",
+    },
+    "OpenRouter": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "",
+        "hint": "填写 OpenRouter 模型 ID；免费模型有额外限流。",
+    },
+    "OpenAI": {
+        "base_url": "https://api.openai.com/v1",
+        "default_model": "",
+        "hint": "使用你自己的 OpenAI API Key。",
+    },
+}
+BYOK_SECRET_WIDGET_KEYS = (
+    "byok_model_key",
+    "byok_amap_key",
+    "byok_tavily_key",
+)
+
+
+def _clear_byok_form_secrets() -> None:
+    for key in BYOK_SECRET_WIDGET_KEYS:
+        st.session_state.pop(key, None)
 
 
 @st.cache_resource
@@ -343,14 +387,111 @@ def _require_password(config: LiteConfig) -> None:
     st.stop()
 
 
+def _render_byok_form(base_config: LiteConfig) -> None:
+    """Ask the visitor for their own credentials instead of using owner keys.
+
+    Keys are stored only in the current Streamlit session and are never written
+    to the repository, a database, or application logs.
+    """
+
+    st.title("🔑 访客自带 API Key")
+    st.caption(
+        "这个公开部署不提供 API 额度。请填写你自己的 Key；"
+        "它们只保存在当前会话内存中，不写入仓库、数据库或应用日志。"
+    )
+    st.info(
+        "你没有 Key 时，需要分别申请：模型 API Key、高德 MCP Key、Tavily Key。"
+        "公开部署者不会使用自己的模型/地图/搜索额度。"
+    )
+    provider = st.selectbox(
+        "模型服务",
+        list(MODEL_PROVIDERS),
+        key="byok_provider",
+    )
+    preset = MODEL_PROVIDERS[provider]
+    with st.form("byok_form"):
+        st.caption(f"模型 Base URL（固定）：`{preset['base_url']}`")
+        model_name = st.text_input(
+            "模型名称",
+            value=preset["default_model"],
+            placeholder="填写服务商当前支持工具调用的模型名/ID",
+            key=f"byok_model_{provider}",
+        )
+        model_api_key = st.text_input(
+            "模型 API Key",
+            type="password",
+            key="byok_model_key",
+        )
+        amap_api_key = st.text_input(
+            "高德 MCP Key（AMAP_MAPS_API_KEY）",
+            type="password",
+            key="byok_amap_key",
+        )
+        tavily_api_key = st.text_input(
+            "Tavily API Key",
+            type="password",
+            key="byok_tavily_key",
+        )
+        st.caption(
+            "模型需要支持 OpenAI 兼容的 tool calling；"
+            "除 DeepSeek 外的预设未经过本项目的完整真实验收。"
+        )
+        st.caption(preset["hint"])
+        submitted = st.form_submit_button("进入应用")
+    if not submitted:
+        return
+
+    model_name = model_name.strip()
+    model_api_key = model_api_key.strip()
+    amap_api_key = amap_api_key.strip()
+    tavily_api_key = tavily_api_key.strip()
+    missing = [
+        label
+        for value, label in (
+            (model_name, "模型名称"),
+            (model_api_key, "模型 API Key"),
+            (amap_api_key, "高德 MCP Key"),
+            (tavily_api_key, "Tavily API Key"),
+        )
+        if not value
+    ]
+    if missing:
+        st.error("请填写：" + "、".join(missing))
+        return
+
+    visitor_config = with_visitor_credentials(
+        base_config,
+        model_name=model_name,
+        model_base_url=preset["base_url"],
+        model_api_key=model_api_key,
+        amap_api_key=amap_api_key,
+        tavily_api_key=tavily_api_key,
+    )
+    st.session_state["byok_config"] = visitor_config
+    _clear_byok_form_secrets()
+    st.session_state.pop("store", None)
+    st.rerun()
+
+
 def main() -> None:
     st.set_page_config(page_title="导游 Agent · lite", page_icon="🧭", layout="wide")
-    config = _config()
-    _require_password(config)
+    base_config = _config()
+    _require_password(base_config)
+    byok_mode = base_config.byok_only or not base_config.configured
+    if byok_mode:
+        config = st.session_state.get("byok_config")
+        if not isinstance(config, LiteConfig):
+            _render_byok_form(base_config)
+            st.stop()
+    else:
+        config = base_config
     st.title("🧭 导游 Agent")
     st.caption("一个导游 Agent + 高德地图 / 网页搜索工具；先查资料，再安排可修改的行程。")
 
-    if not config.configured:
+    if byok_mode and not config.configured:
+        st.error("访客 API Key 配置不完整，请重新填写。")
+        st.stop()
+    elif not config.configured:
         st.error(
             "还未配置真实工具密钥，无法开始。"
             "请复制 lite/.env.example 为 lite/.env，或复用仓库根目录 .env 中的同名变量；"
@@ -373,6 +514,13 @@ def main() -> None:
         if store.plan and store.plan.plan.preference_revision != store.preferences.revision:
             st.warning("当前行程基于旧需求版本。")
         st.caption(f"模型：{config.model_name}")
+        if byok_mode:
+            st.caption("API Key：访客自带，仅当前会话有效。")
+            if st.button("更换 API Key", use_container_width=True):
+                st.session_state.pop("byok_config", None)
+                _clear_byok_form_secrets()
+                st.session_state.pop("store", None)
+                st.rerun()
         if st.button("开始新会话", use_container_width=True):
             store.reset()
             st.rerun()

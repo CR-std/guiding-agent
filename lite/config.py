@@ -9,7 +9,7 @@ variables override both.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
 
@@ -104,6 +104,9 @@ class LiteConfig:
     tavily_api_key: str = field(default="", repr=False)
     tavily_base_url: str = "https://api.tavily.com"
     app_password: str = field(default="", repr=False)
+    # Public deployments can force visitor-supplied keys even if a deployer
+    # accidentally leaves owner keys in .env / Streamlit Secrets.
+    byok_only: bool = False
     # User preference (2026-12-23): the agent should not be cut short by a
     # turn time/call cap. Per-request provider timeouts still protect against
     # a dead connection; all caps can be explicitly re-enabled by env.
@@ -160,6 +163,8 @@ def load_config(env: Mapping[str, str] | None = None) -> LiteConfig:
             values.get("TAVILY_BASE_URL") or "https://api.tavily.com"
         ).rstrip("/"),
         app_password=str(values.get("APP_PASSWORD") or ""),
+        byok_only=str(values.get("LITE_BYOK_ONLY") or "").strip().casefold()
+        in {"1", "true", "yes", "on"},
         max_model_calls=_optional_number(
             values, "LITE_MAX_MODEL_CALLS", cast=int
         ),
@@ -187,4 +192,30 @@ def load_config(env: Mapping[str, str] | None = None) -> LiteConfig:
         max_search_results=_number(values, "LITE_MAX_SEARCH_RESULTS", 5, cast=int),
         max_place_results=_number(values, "LITE_MAX_PLACE_RESULTS", 8, cast=int),
         max_page_chars=_number(values, "LITE_MAX_PAGE_CHARS", 6000, cast=int),
+    )
+
+
+def with_visitor_credentials(
+    base_config: LiteConfig,
+    *,
+    model_name: str,
+    model_base_url: str,
+    model_api_key: str,
+    amap_api_key: str,
+    tavily_api_key: str,
+) -> LiteConfig:
+    """Create a per-session config using visitor-supplied credentials.
+
+    Non-credential settings (timeouts, app password, BYOK flag) are inherited
+    from the deployment configuration. All owner credential fields are
+    replaced, so a visitor session cannot fall back to owner API keys.
+    """
+
+    return replace(
+        base_config,
+        model_name=model_name,
+        model_base_url=model_base_url.rstrip("/"),
+        model_api_key=model_api_key,
+        amap_api_key=amap_api_key,
+        tavily_api_key=tavily_api_key,
     )

@@ -18,7 +18,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 然后打开 **<http://localhost:8501>**。`lite/.env.example` 是新的配置模板；也可以直接复用
 仓库根目录 `.env` 中的兼容变量（`MODEL_ID`、`MODEL_BASE_URL`、`MODEL_API_KEY`、
 `AMAP_WEB_SERVICE_KEY`、`TAVILY_API_KEY`）。密钥只从环境、`.env` 或 Streamlit Secrets
-读取，不打印、不落入日志。
+读取，不打印、不落入日志。没有配置站点密钥、或设置 `LITE_BYOK_ONLY=1` 时，页面会让
+访客填写自己的模型/高德/Tavily Key（BYOK，详见下文）。
 
 应用启动后会显示当前需求摘要、对话、工具记录、已提交行程、来源和 Markdown 下载。
 真实模型/高德 MCP/Tavily 的联调情况与未完成场景见
@@ -33,7 +34,42 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 - Main file path：`lite/app.py`
 - Python version：`3.12`
 
-首次部署时在 **Advanced settings → Secrets** 粘贴（填入本机 `.env` 中的真实值）：
+### 公开分享：访客自带 Key（推荐，部署者不消耗 API 额度）
+
+在 Streamlit Cloud 的 **Advanced settings → Secrets** 中只放：
+
+```toml
+# 强制使用访客 Key；即使部署环境里误放了站点 Key 也不会使用
+LITE_BYOK_ONLY = "1"
+
+# 可选：给公开页面加一层访问密码
+# APP_PASSWORD = "给访问者使用的密码"
+```
+
+**不要**在公开部署的 Secrets 里放 `MODEL_API_KEY`、`AMAP_MAPS_API_KEY`、
+`TAVILY_API_KEY`。
+
+访客打开页面后需要自己填：
+
+- 模型 API Key、模型名称（模型 Base URL 固定为预设服务商，不接受任意 URL，避免 SSRF）；
+- 高德 MCP Key；
+- Tavily Key。
+
+支持的模型服务预设包括 DeepSeek（本项目实测过）、Google Gemini（OpenAI 兼容）、Groq、
+OpenRouter、OpenAI。除 DeepSeek 外，其他预设是否支持工具调用、中文规划质量和免费额度
+都需要访客自行确认。
+
+这些 Key 只存在当前 Streamlit 会话内存中，不写入仓库、数据库或应用日志；但访客输入的
+Key 会经过部署服务器并发送给对应服务商。请访客只使用单独、可撤销、低额度的 Key；BYOK
+表单中的 Key 由访客自己提供，部署者不会为其付费。
+
+`APP_PASSWORD` 是可选访问控制，不负责防止 API 额度消耗——BYOK 模式下消耗的是访客自己
+的 Key。
+
+### 管理员自己演示（会消耗部署者 API 额度）
+
+如果只是自己做演示，可以在 Secrets 中填站点自己的三把 Key，并不要设置
+`LITE_BYOK_ONLY`：
 
 ```toml
 MODEL_NAME = "deepseek-chat"
@@ -41,13 +77,13 @@ MODEL_BASE_URL = "https://api.deepseek.com"
 MODEL_API_KEY = "你的模型Key"
 AMAP_MAPS_API_KEY = "你的高德MCP Key"
 TAVILY_API_KEY = "你的Tavily Key"
-
-# 建议设置：否则拿到链接的人都能消耗你的 API 额度
-APP_PASSWORD = "给访问者使用的密码"
+APP_PASSWORD = "演示访问密码"
 ```
 
+这种模式不会显示访客 Key 表单，所有访客调用都会消耗部署者配置的 API 额度。
+
 Streamlit Cloud 会自动读取应用目录下的 `lite/uv.lock` 安装依赖，不需要 `.env` 文件。
-`APP_PASSWORD` 可选；不设置时应用是公开的。不要提交 `.env` 或 `.streamlit/secrets.toml`。
+不要提交 `.env` 或 `.streamlit/secrets.toml`。
 
 ## 首版做什么
 
@@ -77,7 +113,7 @@ cd lite
 uv run pytest
 ```
 
-当前结果 **42 passed**。当前规则下的真实两日结果：82.2 秒、14 次模型调用、
+当前结果 **43 passed**。当前规则下的真实两日结果：82.2 秒、14 次模型调用、
 45 次工具调用，第 1 天广州南站到达后先到酒店放行李，第 2 天起酒店起止；
 提交中因闭馆/入场/餐厅开场检查被拒后修正成功。预算和开放信息仍有未知项，方案状态为
 `needs_verification`。经验证和未验证的逐项状态见 [lite/ACCEPTANCE.md](lite/ACCEPTANCE.md)。
@@ -125,7 +161,7 @@ lite/                    新的主实现
   session.py             会话状态与资源围栏
   amap_mcp.py            高德 MCP 薄客户端
   smoke.py               真实接口/模型工具调用连通性检查
-  tests/                 42 个离线测试
+  tests/                 43 个离线测试
   README.md              启动、配置、限制
   ACCEPTANCE.md          真实联调与场景验收
 docs/                    当前设计、实施计划与开源依据
